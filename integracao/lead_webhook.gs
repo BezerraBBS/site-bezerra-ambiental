@@ -1,5 +1,5 @@
 /**
- * Bezerra Consultoria Ambiental — Receptor de Leads do Novo Site
+ * Bezerra Consultoria Ambiental — Receptor de Leads do Novo Site (com UTMs e GCLID)
  * Registra cada formulário em uma aba "Leads_Site" do Google Sheets
  * e envia alerta formatado para contato@bezerraambiental.com.br e bruno@bezerraambiental.com.br.
  *
@@ -25,7 +25,8 @@ function doPost(e) {
       sheet = ss.insertSheet(SHEET_NAME);
       sheet.appendRow([
         'Data/Hora (BRT)', 'Nome', 'Empresa', 'E-mail', 'Telefone/WhatsApp',
-        'Cidade/UF', 'Serviço', 'Urgência', 'Mensagem', 'Página Origem'
+        'Cidade/UF', 'Serviço', 'Urgência', 'Mensagem', 'Página Origem',
+        'UTM Source', 'UTM Medium', 'UTM Campaign', 'UTM Term', 'GCLID'
       ]);
     }
 
@@ -40,7 +41,12 @@ function doPost(e) {
       data.servico || '',
       data.urgencia || '',
       data.mensagem || '',
-      data.pagina_origem || ''
+      data.pagina_origem || '',
+      data.utm_source || '',
+      data.utm_medium || '',
+      data.utm_campaign || '',
+      data.utm_term || '',
+      data.gclid || ''
     ]);
 
     const subject = `[NOVO LEAD SITE] ${data.servico || 'Diagnóstico'} — ${data.empresa || data.nome || 'Sem nome'}`;
@@ -56,7 +62,9 @@ function doPost(e) {
       `Demanda: ${data.servico || '-'}`,
       `Prazo/Urgência: ${data.urgencia || '-'}`,
       `Contexto: ${data.mensagem || '-'}`,
-      `Página de Origem: ${data.pagina_origem || '-'}`
+      `Página de Origem: ${data.pagina_origem || '-'}`,
+      `Origem / Campanha: ${data.utm_source || 'direto'} / ${data.utm_medium || '-'} / ${data.utm_campaign || '-'}`,
+      `GCLID: ${data.gclid || '-'}`
     ].join('\n');
 
     MailApp.sendEmail({

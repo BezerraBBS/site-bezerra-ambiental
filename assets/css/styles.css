@@ -1371,3 +1371,56 @@ table.data-table tr:nth-child(even) td {
   .wa-float { padding: 14px; }
   .lgpd-banner { right: 20px; left: 20px; bottom: 84px; max-width: none; }
 }
+
+
+/* === CRO + LGPD + Blog Grid Polish === */
+body.has-lgpd-banner .wa-float {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px);
+}
+.lgpd-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn--ghost-light {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.35);
+  color: #e2e8f0;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn--ghost-light:hover {
+  background: rgba(255,255,255,0.1);
+}
+.blog-card-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 14px;
+  display: block;
+}
+.related-posts-box {
+  background: var(--surface, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid #86BC94;
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-top: 24px;
+}
+.related-posts-box h3 {
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
+.related-posts-box ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.related-posts-box li {
+  margin-bottom: 6px;
+}

@@ -1,6 +1,6 @@
 /**
- * Bezerra Consultoria Ambiental Ltda. — Scripts de Interação, Rastreamento Limpo & Blog CMS (Google Sheets)
- * GTM Container: GTM-5HK4MDZW (Conversões disparadas APENAS em eventos reais)
+ * Bezerra Consultoria Ambiental Ltda. — Scripts de Interação, Validação, UTMs, LGPD Consent Mode v2 & Blog CMS
+ * GTM Container: GTM-5HK4MDZW (Conversões disparadas APENAS em eventos validados)
  */
 
 (function () {
@@ -13,9 +13,38 @@
   const BEZERRA_BLOG_CMS_ENDPOINT = '';
 
   window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
 
   function pushEvent(eventName, payload) {
     window.dataLayer.push(Object.assign({ event: eventName }, payload || {}));
+  }
+
+  // Captura de UTMs e gclid no primeiro acesso (Atribuição Google Ads / LinkedIn)
+  (function captureAttribution() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid'];
+      const stored = JSON.parse(sessionStorage.getItem('bezerra_utm') || '{}');
+      let changed = false;
+      keys.forEach((k) => {
+        const v = params.get(k);
+        if (v) {
+          stored[k] = v;
+          changed = true;
+        }
+      });
+      if (changed) {
+        sessionStorage.setItem('bezerra_utm', JSON.stringify(stored));
+      }
+    } catch (_) {}
+  })();
+
+  function getAttribution() {
+    try {
+      return JSON.parse(sessionStorage.getItem('bezerra_utm') || '{}');
+    } catch (_) {
+      return {};
+    }
   }
 
   // Header Sticky & Menu Mobile
@@ -118,26 +147,86 @@
     });
   });
 
-  // Formulário de Diagnóstico Técnico
+  // Monta link de WhatsApp pré-preenchido para fallback
+  function buildWhatsAppUrl(data) {
+    const msg = [
+      'Olá, equipe Bezerra Ambiental! Solicito diagnóstico técnico:',
+      data.nome ? `• Nome: ${data.nome}` : '',
+      data.empresa ? `• Empresa: ${data.empresa}` : '',
+      data.servico ? `• Demanda: ${data.servico}` : '',
+      data.urgencia ? `• Prazo: ${data.urgencia}` : '',
+      data.cidade ? `• Cidade/UF: ${data.cidade}` : '',
+      data.mensagem ? `• Contexto: ${data.mensagem}` : ''
+    ].filter(Boolean).join('\n');
+    return 'https://wa.me/5511945248326?text=' + encodeURIComponent(msg);
+  }
+
+  // Formulário de Diagnóstico Técnico (com validação obrigatória, honeypot anti-bot e UTMs)
   document.querySelectorAll('form[data-bezerra-form]').forEach((form) => {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       const submitBtn = form.querySelector('button[type="submit"]');
       const statusBox = form.querySelector('.form-status');
-      const data = Object.fromEntries(new FormData(form).entries());
-      data.pagina_origem = window.location.href;
-      data.data_envio = new Date().toISOString();
+      const originalBtnText = submitBtn ? submitBtn.textContent : 'Solicitar Diagnóstico Técnico';
+
+      // 1. Honeypot anti-bot
+      const hp = form.querySelector('input[name="website_url"]');
+      if (hp && hp.value.trim() !== '') {
+        return;
+      }
+
+      // 2. Validação nativa HTML5 + validação de telefone/e-mail
+      if (!form.reportValidity()) {
+        return;
+      }
+
+      const telInput = form.querySelector('input[name="telefone"]');
+      if (telInput) {
+        const digits = (telInput.value || '').replace(/\D/g, '');
+        if (digits.length < 10) {
+          telInput.setCustomValidity('Informe um WhatsApp ou telefone válido com DDD (ex.: 11 99999-9999).');
+          telInput.reportValidity();
+          telInput.setCustomValidity('');
+          return;
+        }
+      }
+
+      const emailInput = form.querySelector('input[name="email"]');
+      if (emailInput && emailInput.value.trim() !== '') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
+          emailInput.setCustomValidity('Informe um endereço de e-mail válido.');
+          emailInput.reportValidity();
+          emailInput.setCustomValidity('');
+          return;
+        }
+      }
+
+      const rawData = Object.fromEntries(new FormData(form).entries());
+      delete rawData.website_url;
+      const utm = getAttribution();
+      const data = Object.assign({}, rawData, utm, {
+        pagina_origem: window.location.href,
+        data_envio: new Date().toISOString()
+      });
+
+      // Salva sempre no sessionStorage ANTES do redirecionamento (garante WhatsApp personalizado em obrigado.html)
+      try {
+        sessionStorage.setItem('bezerra_last_lead', JSON.stringify(data));
+      } catch (_) {}
 
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Enviando solicitação...';
       }
 
+      // Dispara evento de conversão APENAS após validação aprovada
       pushEvent('conversion_event_contact', {
         service_type: data.servico || 'nao_informado',
         urgency: data.urgencia || 'padrao',
-        page_path: window.location.pathname
+        page_path: window.location.pathname,
+        utm_source: data.utm_source || '',
+        utm_campaign: data.utm_campaign || ''
       });
 
       try {
@@ -148,8 +237,6 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
           });
-        } else {
-          sessionStorage.setItem('bezerra_last_lead', JSON.stringify(data));
         }
 
         if (statusBox) {
@@ -162,29 +249,57 @@
           window.location.href = isSubdir ? '../obrigado.html' : 'obrigado.html';
         }, 550);
       } catch (err) {
+        const waFallback = buildWhatsAppUrl(data);
         if (statusBox) {
           statusBox.className = 'form-status is-visible form-status--err';
-          statusBox.textContent = 'Não foi possível concluir o envio automático. Fale diretamente pelo WhatsApp (11) 94524-8326.';
+          statusBox.innerHTML = 'Não foi possível concluir o envio automático. <a href="' + waFallback + '" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;color:inherit;">Clique aqui para enviar seus dados direto pelo WhatsApp</a>.';
         }
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Solicitar Diagnóstico Técnico';
+          submitBtn.textContent = originalBtnText;
         }
       }
     });
   });
 
-  // Banner LGPD leve
+  // Banner LGPD + Google Consent Mode v2 + Prevenção de colisão com botão WhatsApp no mobile
   const lgpdBanner = document.getElementById('lgpd-banner');
   const lgpdAccept = document.getElementById('lgpd-accept');
-  if (lgpdBanner && !localStorage.getItem('bezerra_lgpd_consent')) {
-    lgpdBanner.classList.add('is-visible');
+  const lgpdReject = document.getElementById('lgpd-reject');
+  const savedConsent = localStorage.getItem('bezerra_lgpd_consent');
+
+  function updateConsent(granted) {
+    const state = granted ? 'granted' : 'denied';
+    gtag('consent', 'update', {
+      ad_storage: state,
+      analytics_storage: state,
+      ad_user_data: state,
+      ad_personalization: state
+    });
   }
+
+  if (lgpdBanner && !savedConsent) {
+    lgpdBanner.classList.add('is-visible');
+    document.body.classList.add('has-lgpd-banner');
+  }
+
   if (lgpdAccept && lgpdBanner) {
     lgpdAccept.addEventListener('click', () => {
       localStorage.setItem('bezerra_lgpd_consent', 'accepted');
       lgpdBanner.classList.remove('is-visible');
+      document.body.classList.remove('has-lgpd-banner');
+      updateConsent(true);
       pushEvent('lgpd_consent_accepted');
+    });
+  }
+
+  if (lgpdReject && lgpdBanner) {
+    lgpdReject.addEventListener('click', () => {
+      localStorage.setItem('bezerra_lgpd_consent', 'rejected');
+      lgpdBanner.classList.remove('is-visible');
+      document.body.classList.remove('has-lgpd-banner');
+      updateConsent(false);
+      pushEvent('lgpd_consent_rejected');
     });
   }
 })();
