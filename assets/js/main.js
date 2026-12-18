@@ -325,6 +325,28 @@
   document.querySelectorAll('a[href*="wa.me"]').forEach((link) => {
     link.addEventListener('click', () => trackSiteEvent('whatsapp_click', link.dataset.cta || 'whatsapp'));
   });
-  
+    // Monitoramento automático de acessos (pageview) e cliques no WhatsApp -> Planilha Acessos_Site
+  function trackSiteEvent(tipo, detalhe) {
+    if (!BEZERRA_FORM_ENDPOINT) return;
+    const utm = getAttribution();
+    const payload = Object.assign({
+      tipo_evento: tipo,
+      pagina: window.location.pathname || '/',
+      detalhe: detalhe || document.title,
+      referrer: document.referrer || 'direto',
+      dispositivo: window.innerWidth < 768 ? 'Mobile' : 'Desktop'
+    }, utm);
+    try {
+      fetch(BEZERRA_FORM_ENDPOINT, {
+        method: 'POST', mode: 'no-cors', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (_) {}
+  }
+  trackSiteEvent('pageview', document.title);
+  document.querySelectorAll('a[href*="wa.me"]').forEach((link) => {
+    link.addEventListener('click', () => trackSiteEvent('whatsapp_click', link.dataset.cta || 'whatsapp'));
+  });
   
 })();
