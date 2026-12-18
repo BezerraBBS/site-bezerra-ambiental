@@ -7,7 +7,7 @@
   'use strict';
 
   // 1. URL do Web App do Google Apps Script para Leads (integracao/lead_webhook.gs)
-  const BEZERRA_FORM_ENDPOINT = '';
+  const BEZERRA_FORM_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwUVpf_8pOsVqGkObaFTHB6Hh1p1zhsZHHKeTwkYi6GEGBxGjvmeyly4Klcikfpcn5S-Q/exec';
 
   // 2. URL do Web App do Google Apps Script para Novos Artigos do Blog via Google Sheets (integracao/blog_cms.gs)
   const BEZERRA_BLOG_CMS_ENDPOINT = '';
